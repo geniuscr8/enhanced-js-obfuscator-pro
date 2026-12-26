@@ -1244,5 +1244,64 @@
   </div>
 
   <div id="toastRoot" class="toast-root" aria-live="polite" aria-atomic="true"></div>
+
+  <script>
+    // Phase 3: JS foundation (DOM helpers, tabs, theme)
+    (function () {
+      'use strict';
+
+      const $ = (id) => document.getElementById(id);
+      const $$ = (sel) => document.querySelectorAll(sel);
+
+      function switchTab(tabName) {
+        $$('.tab').forEach((tab) => {
+          const isActive = tab.dataset.tab === tabName;
+          tab.classList.toggle('active', isActive);
+          tab.setAttribute('aria-selected', String(isActive));
+        });
+
+        $$('.tab-content').forEach((panel) => {
+          const isActive = panel.id === tabName + '-tab';
+          panel.classList.toggle('active', isActive);
+          panel.hidden = !isActive;
+        });
+      }
+
+      function initTheme() {
+        const saved = localStorage.getItem('theme');
+        const isDark = saved === 'dark';
+        document.body.classList.toggle('dark', isDark);
+        const toggle = $('themeToggle');
+        if (toggle) {
+          toggle.setAttribute('aria-pressed', String(isDark));
+        }
+      }
+
+      function toggleTheme() {
+        const isDark = document.body.classList.toggle('dark');
+        localStorage.setItem('theme', isDark ? 'dark' : 'light');
+        const toggle = $('themeToggle');
+        if (toggle) {
+          toggle.setAttribute('aria-pressed', String(isDark));
+        }
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        initTheme();
+
+        $$('.tab').forEach((tab) => {
+          tab.addEventListener('click', () => switchTab(tab.dataset.tab));
+        });
+
+        const themeToggle = $('themeToggle');
+        if (themeToggle) {
+          themeToggle.addEventListener('click', toggleTheme);
+        }
+
+        // Ensure default tab state is consistent.
+        switchTab('js');
+      });
+    })();
+  </script>
 </body>
 </html>
