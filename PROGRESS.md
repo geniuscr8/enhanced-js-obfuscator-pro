@@ -11,7 +11,7 @@ Implementation progress tracker for **Enhanced JS Obfuscator Pro**.
 | 4 — File Input, Drag & Drop, Code Stats | done (2026-12-26) | formatFileSize, handleFileSelect (FileReader + .js validation), drag/drop + picker wiring, live updateCodeStats, minimal showAlert toast |
 | 5 — Obfuscator Core (Rename + Compact) | done (2026-12-26) | obfuscateCode() + renameVariables (base-52, reserved-word safe, string-aware) + compact; wired obfuscate/clear/copy/download + result stats |
 | 6 — Advanced Obfuscator + Progress Bar | done (2026-12-26) | stringArray (\xNN), deadCode (safe offsets), controlFlow (non-nested, skips return/break/continue/throw), CORS guard, simulateProgress; all-flags roundtrip smoke-tested |
-| 7 — Presets & Option Wiring | not started | |
+| 7 — Presets & Option Wiring | done (2026-12-26) | PRESETS (low/medium/high/enterprise), applyPreset(), manual-change clears active preset, default medium on load |
 | 8 — URL Fetcher & CORS Proxy Layer | not started | |
 | 9 — HTML Processing, Analysis & Toasts | not started | |
 | 10 — CORS Tester + Theme Polish + A11y | not started | |

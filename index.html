@@ -1873,6 +1873,32 @@
         if (sp) sp.classList.toggle('show', !!busy);
       }
 
+      const PRESETS = {
+        low:        { compact: 'true',  controlFlow: 'false', deadCode: 'false', stringArray: 'false', renameVariables: 'true',  corsProtection: 'false' },
+        medium:     { compact: 'true',  controlFlow: 'false', deadCode: 'false', stringArray: 'true',  renameVariables: 'true',  corsProtection: 'true'  },
+        high:       { compact: 'true',  controlFlow: 'true',  deadCode: 'true',  stringArray: 'true',  renameVariables: 'true',  corsProtection: 'true'  },
+        enterprise: { compact: 'true',  controlFlow: 'true',  deadCode: 'true',  stringArray: 'true',  renameVariables: 'true',  corsProtection: 'true'  }
+      };
+
+      function applyPreset(name) {
+        const preset = PRESETS[name];
+        if (!preset) {
+          console.warn('Unknown preset:', name);
+          return;
+        }
+        Object.keys(preset).forEach((key) => {
+          const el = $(key);
+          if (el) el.value = preset[key];
+        });
+        $$('.preset-btn').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.preset === name);
+        });
+      }
+
+      function clearPresetActiveState() {
+        $$('.preset-btn').forEach((btn) => btn.classList.remove('active'));
+      }
+
       function getOptions() {
         return {
           compact: ($('compact') && $('compact').value) || 'true',
@@ -2069,6 +2095,22 @@
         if (clearBtn) clearBtn.addEventListener('click', clearAll);
         if (copyBtn) copyBtn.addEventListener('click', copyOutput);
         if (downloadBtn) downloadBtn.addEventListener('click', downloadOutput);
+
+        // Phase 7 wiring: presets
+        $$('.preset-btn').forEach((btn) => {
+          btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+        });
+
+        ['compact', 'controlFlow', 'deadCode', 'stringArray', 'renameVariables', 'corsProtection'].forEach((id) => {
+          const el = $(id);
+          if (el) {
+            el.addEventListener('change', () => {
+              clearPresetActiveState();
+            });
+          }
+        });
+
+        applyPreset('medium');
       });
     })();
   </script>
