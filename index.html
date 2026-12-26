@@ -6,7 +6,271 @@
   <title>Enhanced JS Obfuscator Pro</title>
 </head>
 <body>
-  <h1>Enhanced JS Obfuscator Pro</h1>
-  <p>Loading…</p>
+  <div class="container">
+    <header class="header">
+      <div class="header-copy">
+        <h1>Enhanced JS Obfuscator Pro</h1>
+        <p class="subtitle">Protect, minify, and harden JavaScript in your browser — no uploads, no dependencies.</p>
+      </div>
+      <button id="themeToggle" class="theme-toggle" type="button" aria-label="Toggle dark mode" aria-pressed="false">🌓</button>
+    </header>
+
+    <div class="alert alert-info" id="banner" role="status">
+      ⚡ New: automatic CORS bypass, URL fetching, and advanced obfuscation.
+    </div>
+
+    <nav class="tabs" role="tablist" aria-label="Main sections">
+      <button class="tab active" role="tab" data-tab="js" aria-selected="true" aria-controls="js-tab" id="tab-js" type="button">JavaScript Obfuscation</button>
+      <button class="tab" role="tab" data-tab="fetch" aria-selected="false" aria-controls="fetch-tab" id="tab-fetch" type="button">URL Fetcher</button>
+      <button class="tab" role="tab" data-tab="html" aria-selected="false" aria-controls="html-tab" id="tab-html" type="button">HTML Processing</button>
+      <button class="tab" role="tab" data-tab="cors" aria-selected="false" aria-controls="cors-tab" id="tab-cors" type="button">CORS Bypass</button>
+    </nav>
+
+    <!-- TAB 1: JavaScript Obfuscation -->
+    <section id="js-tab" class="tab-content active" role="tabpanel" aria-labelledby="tab-js">
+      <div class="panel">
+        <h2>JavaScript Obfuscation</h2>
+        <p class="panel-lead">Drop a <code>.js</code> file or paste code, then choose your protection level.</p>
+
+        <div class="drop-area" id="dropArea" tabindex="0">
+          <div class="drop-icon" aria-hidden="true">📁</div>
+          <p class="drop-title"><strong>Drop your JavaScript file here</strong></p>
+          <p class="drop-sub">or click to browse — <code>.js</code> only</p>
+          <input type="file" id="fileInput" accept=".js" hidden>
+        </div>
+        <div id="fileInfo" class="file-info" aria-live="polite"></div>
+
+        <div class="editor-block">
+          <label class="field-label" for="inputCode">Input Code</label>
+          <textarea id="inputCode" placeholder="// Paste your JavaScript here..." spellcheck="false" autocomplete="off"></textarea>
+          <div class="code-stats">
+            <span>Characters: <strong id="charCount">0</strong></span>
+            <span>Lines: <strong id="lineCount">0</strong></span>
+            <span>Size: <strong id="sizeCount">0 bytes</strong></span>
+          </div>
+        </div>
+
+        <div class="options-section">
+          <h3>Obfuscation Options</h3>
+          <div class="option-row">
+            <div class="option-group">
+              <label for="compact">Code Compaction</label>
+              <select id="compact">
+                <option value="true" selected>Enabled</option>
+                <option value="false">Disabled</option>
+              </select>
+            </div>
+            <div class="option-group">
+              <label for="controlFlow">Control Flow Flattening</label>
+              <select id="controlFlow">
+                <option value="true">Enabled</option>
+                <option value="false" selected>Disabled</option>
+              </select>
+            </div>
+            <div class="option-group">
+              <label for="deadCode">Dead Code Injection</label>
+              <select id="deadCode">
+                <option value="true">Enabled</option>
+                <option value="false" selected>Disabled</option>
+              </select>
+            </div>
+            <div class="option-group">
+              <label for="stringArray">String Array Encoding</label>
+              <select id="stringArray">
+                <option value="true" selected>Enabled</option>
+                <option value="false">Disabled</option>
+              </select>
+            </div>
+            <div class="option-group">
+              <label for="renameVariables">Variable Renaming</label>
+              <select id="renameVariables">
+                <option value="true" selected>Enabled</option>
+                <option value="false">Disabled</option>
+              </select>
+            </div>
+            <div class="option-group">
+              <label for="corsProtection">CORS Protection</label>
+              <select id="corsProtection">
+                <option value="true" selected>Enabled</option>
+                <option value="false">Disabled</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="presets-section">
+          <h3>Presets</h3>
+          <div class="presets">
+            <button type="button" class="preset-btn" data-preset="low">🟢 Light Protection</button>
+            <button type="button" class="preset-btn active" data-preset="medium">🟡 Standard Protection</button>
+            <button type="button" class="preset-btn" data-preset="high">🔴 Maximum Protection</button>
+            <button type="button" class="preset-btn" data-preset="enterprise">⭐ Enterprise Grade</button>
+          </div>
+        </div>
+
+        <div class="btn-group">
+          <button type="button" id="obfuscateBtn" class="btn btn-primary pulse">
+            <span class="btn-label">🔒 Obfuscate Code</span>
+            <span id="obfuscateSpinner" class="spinner" aria-hidden="true"></span>
+          </button>
+          <button type="button" id="clearBtn" class="btn btn-secondary">🗑️ Clear</button>
+          <button type="button" id="copyBtn" class="btn btn-secondary" disabled>📋 Copy</button>
+          <button type="button" id="downloadBtn" class="btn btn-secondary" disabled>💾 Download</button>
+          <button type="button" id="analyzeBtn" class="btn btn-secondary">📊 Analyze Code</button>
+        </div>
+
+        <div id="progressContainer" class="progress-container" aria-hidden="true">
+          <div id="progressBar" class="progress-bar"></div>
+        </div>
+
+        <div class="result-section">
+          <div class="result-label">
+            <label class="field-label" for="outputCode">Obfuscated Output</label>
+            <div id="resultStats" class="stats" aria-live="polite"></div>
+          </div>
+          <textarea id="outputCode" readonly placeholder="Obfuscated code will appear here..." spellcheck="false" autocomplete="off"></textarea>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: URL Fetcher -->
+    <section id="fetch-tab" class="tab-content" role="tabpanel" aria-labelledby="tab-fetch" hidden>
+      <div class="panel">
+        <h2>URL Fetcher</h2>
+        <p class="panel-lead">Fetch remote JavaScript through a CORS proxy and load it into the editor.</p>
+
+        <div class="form-row">
+          <div class="option-group option-group-grow">
+            <label for="fetchUrl">Script URL</label>
+            <input type="url" id="fetchUrl" placeholder="https://example.com/script.js" spellcheck="false" autocomplete="off">
+          </div>
+          <div class="option-group">
+            <label for="corsProxy">CORS Proxy</label>
+            <select id="corsProxy">
+              <option value="allorigins" selected>AllOrigins (recommended)</option>
+              <option value="corsproxy">CORS Proxy</option>
+              <option value="thingproxy">ThingProxy</option>
+              <option value="corsanywhere">CORS Anywhere</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="btn-group">
+          <button type="button" id="fetchBtn" class="btn btn-primary">
+            <span class="btn-label">🚀 Fetch &amp; Load</span>
+            <span id="fetchSpinner" class="spinner" aria-hidden="true"></span>
+          </button>
+        </div>
+
+        <div id="fetchResult" class="result-box" aria-live="polite"></div>
+
+        <div class="feature-grid">
+          <article class="feature-card">
+            <h4>🔓 CORS Bypass</h4>
+            <p>Route requests through a proxy to read scripts that block cross-origin access.</p>
+          </article>
+          <article class="feature-card">
+            <h4>🔀 Multiple Proxies</h4>
+            <p>Pick from several proxy services to find one that works for your target.</p>
+          </article>
+          <article class="feature-card">
+            <h4>🎯 Smart Detection</h4>
+            <p>Fetched code is loaded straight into the obfuscation editor for one-click protection.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: HTML Processing -->
+    <section id="html-tab" class="tab-content" role="tabpanel" aria-labelledby="tab-html" hidden>
+      <div class="panel">
+        <h2>HTML Processing</h2>
+        <p class="panel-lead">Extract inline <code>&lt;script&gt;</code> blocks from an HTML file and load them for obfuscation.</p>
+
+        <div class="form-row">
+          <div class="option-group option-group-grow">
+            <label for="htmlFileInput">HTML File</label>
+            <input type="file" id="htmlFileInput" accept=".html,.htm">
+          </div>
+        </div>
+
+        <div class="btn-group">
+          <button type="button" id="processHtmlBtn" class="btn btn-primary">
+            <span class="btn-label">📄 Extract Scripts</span>
+            <span id="htmlSpinner" class="spinner" aria-hidden="true"></span>
+          </button>
+        </div>
+
+        <div id="htmlResult" class="result-box" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: CORS Bypass -->
+    <section id="cors-tab" class="tab-content" role="tabpanel" aria-labelledby="tab-cors" hidden>
+      <div class="panel">
+        <h2>CORS Bypass</h2>
+        <p class="panel-lead">Test connectivity through the built-in proxy layer and confirm your target is reachable.</p>
+
+        <div class="feature-grid">
+          <article class="feature-card">
+            <h4>🌐 Proxy Services</h4>
+            <p>Uses public CORS proxy endpoints to relay requests that browsers would otherwise block.</p>
+          </article>
+          <article class="feature-card">
+            <h4>⚙️ Auto-Configuration</h4>
+            <p>Works out of the box with a sensible default proxy — no setup required.</p>
+          </article>
+          <article class="feature-card">
+            <h4>🔁 Fallback System</h4>
+            <p>When one proxy fails, the fetcher can try the next available service automatically.</p>
+          </article>
+          <article class="feature-card">
+            <h4>📡 Real-time Status</h4>
+            <p>See success or failure with response time so you know what's working.</p>
+          </article>
+        </div>
+
+        <div class="form-row">
+          <div class="option-group option-group-grow">
+            <label for="testUrl">Test URL</label>
+            <input type="url" id="testUrl" placeholder="https://jsonplaceholder.typicode.com/todos/1" spellcheck="false" autocomplete="off">
+          </div>
+        </div>
+
+        <div class="btn-group">
+          <button type="button" id="testCorsBtn" class="btn btn-primary">
+            <span class="btn-label">🧪 Test Connection</span>
+          </button>
+        </div>
+
+        <div id="corsTestResult" class="result-box" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section class="faq">
+      <h2>FAQ</h2>
+
+      <div class="faq-item">
+        <h3>Is my code sent to a server?</h3>
+        <p>No. Everything runs in your browser — the only network requests happen when you explicitly use the URL Fetcher or CORS test.</p>
+      </div>
+
+      <div class="faq-item">
+        <h3>Will the obfuscated code still work?</h3>
+        <p>Obfuscation is generally safe, but aggressive options may break edge cases. Always test your obfuscated code in a staging environment before deploying to production.</p>
+      </div>
+
+      <div class="faq-item">
+        <h3>Why does CORS bypass use proxies?</h3>
+        <p>Browsers block cross-origin requests by default. Proxies fetch the content on your behalf and return it with permissive CORS headers.</p>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <p>Made with 💜 by <strong>Codegod</strong></p>
+    </footer>
+  </div>
+
+  <div id="toastRoot" class="toast-root" aria-live="polite" aria-atomic="true"></div>
 </body>
 </html>
