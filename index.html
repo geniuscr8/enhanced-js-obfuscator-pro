@@ -1258,6 +1258,7 @@
 
       const $ = (id) => document.getElementById(id);
       const $$ = (sel) => document.querySelectorAll(sel);
+      const MAX_INPUT_CHARS = 2000000;
 
       // -------------------------
       // Tabs / Theme (Phase 3)
@@ -1795,19 +1796,26 @@
         return guard + '\n' + code;
       }
 
+      const OPTION_DEFAULTS = {
+        compact: 'true',
+        controlFlow: 'false',
+        deadCode: 'false',
+        stringArray: 'true',
+        renameVariables: 'true',
+        corsProtection: 'true'
+      };
+
       function normalizeOptions(options) {
-        const defaults = {
-          compact: 'true',
-          controlFlow: 'false',
-          deadCode: 'false',
-          stringArray: 'true',
-          renameVariables: 'true',
-          corsProtection: 'true'
-        };
+        // Phase 11: fill missing keys from defaults, coerce any present non-'true' value to 'false'.
+        const src = options && typeof options === 'object' ? options : {};
         const out = {};
-        Object.keys(defaults).forEach((k) => {
-          const v = options && options[k];
-          out[k] = (v === 'true' || v === true) ? 'true' : (v === 'false' || v === false) ? 'false' : defaults[k];
+        Object.keys(OPTION_DEFAULTS).forEach((k) => {
+          if (!Object.prototype.hasOwnProperty.call(src, k)) {
+            out[k] = OPTION_DEFAULTS[k];
+          } else {
+            const v = src[k];
+            out[k] = (v === 'true' || v === true) ? 'true' : 'false';
+          }
         });
         return out;
       }
@@ -1939,14 +1947,19 @@
           return;
         }
 
-        if (code.length > 2000000) {
+        // Phase 11: 2 MB warning; proceed regardless. v1 transform is synchronous,
+        // so a >5s "still working…" toast is not possible without an async worker.
+        if (code.length > MAX_INPUT_CHARS) {
           showAlert('Input is very large; obfuscation may be slow.', 'warning');
         }
 
         const options = getOptions();
         setBusy(obfuscateBtn, 'obfuscateSpinner', true);
 
-        simulateProgress(() => {
+        let progressStarted = false;
+        try {
+          progressStarted = true;
+          simulateProgress(() => {
           try {
             const obfuscated = obfuscateCode(code, options);
             if (!obfuscated || !obfuscated.trim()) {
@@ -1976,7 +1989,13 @@
           } finally {
             setBusy(obfuscateBtn, 'obfuscateSpinner', false);
           }
-        });
+          });
+        } catch (err) {
+          // Idempotent restore if the progress driver itself fails.
+          if (progressStarted) setBusy(obfuscateBtn, 'obfuscateSpinner', false);
+          console.warn('Progress driver error:', err);
+          showAlert('Obfuscation failed: ' + (err && err.message ? err.message : String(err)), 'error');
+        }
       }
 
       function clearAll() {
@@ -2198,21 +2217,43 @@
         const proxySelect = $('corsProxy');
         const fetchBtn = $('fetchBtn');
         const url = urlInput ? urlInput.value.trim() : '';
-        const proxy = proxySelect ? proxySelect.value : 'allorigins';
+        const selectedProxy = proxySelect ? proxySelect.value : 'allorigins';
 
         if (!url) {
           showAlert('Please enter a URL to fetch.', 'warning');
           return;
         }
 
+        // Phase 11: proxy fallback chain (deduped, preserves order)
+        const chain = [selectedProxy, 'allorigins', 'corsproxy', 'thingproxy'];
+        const proxyChain = chain.filter((p, i) => chain.indexOf(p) === i && CORS_PROXIES[p]);
+
         setBusy(fetchBtn, 'fetchSpinner', true);
         renderResultBox('fetchResult', 'info', '🔄 Fetching script...');
 
         try {
-          const code = await fetchWithCors(url, proxy);
-          if (!code || !String(code).trim()) {
-            throw new Error('Empty response');
+          let lastError = null;
+          let code = null;
+          for (let i = 0; i < proxyChain.length; i++) {
+            const proxy = proxyChain[i];
+            try {
+              const candidate = await fetchWithCors(url, proxy);
+              if (!candidate || !String(candidate).trim()) {
+                throw new Error('Empty response');
+              }
+              code = candidate;
+              break;
+            } catch (err) {
+              lastError = err;
+              console.warn('Proxy ' + proxy + ' failed:', err);
+            }
           }
+
+          if (code === null) {
+            const msg = lastError && lastError.message ? lastError.message : String(lastError);
+            throw new Error('Tried ' + proxyChain.length + ' proxies; last error: ' + msg);
+          }
+
           const input = $('inputCode');
           if (input) input.value = code;
           updateCodeStats();
@@ -2372,6 +2413,17 @@
             }
           });
         }
+      });
+
+      // Phase 11: global error surfaces (never swallow; log + toast).
+      window.addEventListener('error', (e) => {
+        console.warn('Unexpected error:', e && e.message ? e.message : e);
+        showAlert('Unexpected error: ' + (e && e.message ? e.message : String(e)), 'error');
+      });
+      window.addEventListener('unhandledrejection', (e) => {
+        const reason = e && e.reason;
+        console.warn('Unhandled rejection:', reason);
+        showAlert('Async error: ' + (reason && reason.message ? reason.message : String(reason)), 'error');
       });
     })();
   </script>
