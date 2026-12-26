@@ -14,7 +14,7 @@ Implementation progress tracker for **Enhanced JS Obfuscator Pro**.
 | 7 — Presets & Option Wiring | done (2026-12-26) | PRESETS (low/medium/high/enterprise), applyPreset(), manual-change clears active preset, default medium on load |
 | 8 — URL Fetcher & CORS Proxy Layer | done (2026-12-26) | CORS_PROXIES (allorigins/corsproxy/thingproxy/corsanywhere), fetchWithCors(), fetchFromUrl() with busy state + tab switch + result panels, third-party note |
 | 9 — HTML Processing, Analysis & Toasts | done (2026-12-26) | processHtmlFile() extracts/joins scripts + switches tab; analyzeCode() report (structure/components/assessment); showAlert upgraded (ICONS/COLORS, dedupe, pre-wrap) |
-| 10 — CORS Tester + Theme Polish + A11y | not started | |
+| 10 — CORS Tester + Theme Polish + A11y | done (2026-12-26) | testCors() with elapsed-ms result; Ctrl/Cmd+Enter obfuscate shortcut + FAQ; aria-busy on async buttons; theme toggle aria-pressed; focus-visible + dark contrast styles present |
 | 11 — Robustness: Fallbacks, Edge Cases | not started | |
 | 12 — Testing Suite | not started | |
 | 13 — Docs, Final Polish & Deployment | not started | |

@@ -1237,6 +1237,11 @@
         <h3>Why does CORS bypass use proxies?</h3>
         <p>Browsers block cross-origin requests by default. Proxies fetch the content on your behalf and return it with permissive CORS headers.</p>
       </div>
+
+      <div class="faq-item">
+        <h3>Is there a keyboard shortcut to obfuscate?</h3>
+        <p>Yes. Press <strong>Ctrl/Cmd + Enter</strong> while focused in the input code editor to run obfuscation.</p>
+      </div>
     </section>
 
     <footer class="footer">
@@ -2142,7 +2147,7 @@
       }
 
       // -------------------------
-      // URL Fetcher (Phase 8)
+      // URL Fetcher (Phase 8) + CORS test (Phase 10)
       // -------------------------
       const CORS_PROXIES = {
         allorigins:  (u) => 'https://api.allorigins.win/get?url=' + encodeURIComponent(u),
@@ -2222,6 +2227,35 @@
           console.warn('Fetch error:', err);
         } finally {
           setBusy(fetchBtn, 'fetchSpinner', false);
+        }
+      }
+
+      async function testCors() {
+        const testUrlInput = $('testUrl');
+        const testBtn = $('testCorsBtn');
+        const url = testUrlInput ? testUrlInput.value.trim() : '';
+
+        if (!url) {
+          showAlert('Please enter a URL to test.', 'warning');
+          return;
+        }
+
+        setBusy(testBtn, null, true);
+        renderResultBox('corsTestResult', 'info', '🔄 Testing CORS bypass...');
+
+        try {
+          const start = Date.now();
+          await fetchWithCors(url, 'allorigins');
+          const elapsed = Date.now() - start;
+          renderResultBox('corsTestResult', 'success', '✅ Success! CORS bypass working. Response time: ' + elapsed + 'ms');
+          showAlert('CORS test passed (' + elapsed + 'ms).', 'success');
+        } catch (err) {
+          const msg = err && err.message ? err.message : String(err);
+          renderResultBox('corsTestResult', 'error', '❌ ' + msg);
+          showAlert('CORS test failed: ' + msg, 'error');
+          console.warn('CORS test error:', err);
+        } finally {
+          setBusy(testBtn, null, false);
         }
       }
 
@@ -2322,6 +2356,21 @@
         }
         if (processHtmlBtn && htmlFileInput) {
           processHtmlBtn.addEventListener('click', () => htmlFileInput.click());
+        }
+
+        // Phase 10 wiring
+        const testCorsBtn = $('testCorsBtn');
+        if (testCorsBtn) testCorsBtn.addEventListener('click', testCors);
+
+        // Keyboard shortcut: Ctrl/Cmd + Enter in inputCode triggers obfuscation
+        if (inputCode) {
+          inputCode.addEventListener('keydown', (e) => {
+            const isEnter = e.key === 'Enter';
+            if (isEnter && (e.ctrlKey || e.metaKey)) {
+              e.preventDefault();
+              performObfuscation();
+            }
+          });
         }
       });
     })();
