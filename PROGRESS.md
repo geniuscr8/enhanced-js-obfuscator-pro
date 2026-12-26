@@ -25,6 +25,7 @@ Implementation progress tracker for **Enhanced JS Obfuscator Pro**.
 - [x] `node --test tests/` green (13 assertions, zero dependencies)
 - [x] Pure engine extracted to `src/obfuscator.js`, browser + CommonJS exports
 - [x] Manual QA checklist written in `TESTING.md`
+- [x] GitHub Actions CI (`.github/workflows/test.yml`, Node 20, `node --test tests/`)
 - [x] Final `README.md` with badges, tables, ASCII pipeline, FAQ, disclaimer, MIT license
 - [x] SEO meta description and inline SVG favicon
 - [x] Global error handlers, proxy fallback chain, idempotent button state
