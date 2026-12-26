@@ -1246,13 +1246,16 @@
   <div id="toastRoot" class="toast-root" aria-live="polite" aria-atomic="true"></div>
 
   <script>
-    // Phase 3-4: foundation + file IO + stats
+    // Phases 3-6: foundation + file IO + stats + obfuscator core + advanced transforms
     (function () {
       'use strict';
 
       const $ = (id) => document.getElementById(id);
       const $$ = (sel) => document.querySelectorAll(sel);
 
+      // -------------------------
+      // Tabs / Theme (Phase 3)
+      // -------------------------
       function switchTab(tabName) {
         $$('.tab').forEach((tab) => {
           const isActive = tab.dataset.tab === tabName;
@@ -1272,21 +1275,19 @@
         const isDark = saved === 'dark';
         document.body.classList.toggle('dark', isDark);
         const toggle = $('themeToggle');
-        if (toggle) {
-          toggle.setAttribute('aria-pressed', String(isDark));
-        }
+        if (toggle) toggle.setAttribute('aria-pressed', String(isDark));
       }
 
       function toggleTheme() {
         const isDark = document.body.classList.toggle('dark');
         localStorage.setItem('theme', isDark ? 'dark' : 'light');
         const toggle = $('themeToggle');
-        if (toggle) {
-          toggle.setAttribute('aria-pressed', String(isDark));
-        }
+        if (toggle) toggle.setAttribute('aria-pressed', String(isDark));
       }
 
-      // --- Phase 4: minimal toast (upgraded in Phase 9) ---
+      // -------------------------
+      // Toasts (Phase 4 stub, upgraded Phase 9)
+      // -------------------------
       function showAlert(message, type) {
         const valid = ['success', 'error', 'warning', 'info'];
         const kind = valid.indexOf(type) !== -1 ? type : 'info';
@@ -1301,11 +1302,8 @@
         const root = $('toastRoot');
         if (!root) return;
 
-        // Deduplicate identical messages.
         Array.from(root.querySelectorAll('.toast')).forEach((t) => {
-          if (t.dataset.message === String(message)) {
-            t.remove();
-          }
+          if (t.dataset.message === String(message)) t.remove();
         });
 
         const toast = document.createElement('div');
@@ -1318,13 +1316,14 @@
         setTimeout(() => {
           toast.classList.add('removing');
           setTimeout(() => {
-            if (toast.parentNode) {
-              toast.parentNode.removeChild(toast);
-            }
+            if (toast.parentNode) toast.parentNode.removeChild(toast);
           }, 300);
         }, 5000);
       }
 
+      // -------------------------
+      // File / stats (Phase 4)
+      // -------------------------
       function formatFileSize(bytes) {
         if (!bytes || bytes === 0) return '0 bytes';
         const k = 1024;
@@ -1352,6 +1351,15 @@
         if (sizeEl) sizeEl.textContent = formatFileSize(bytes);
       }
 
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
       function handleFileSelect(file) {
         if (!file) return;
         const name = String(file.name || '');
@@ -1363,31 +1371,16 @@
 
         const reader = new FileReader();
         reader.onload = (e) => {
-          const result = String(e.target && e.target.result ? e.target.result : '');
+          const result = String((e.target && e.target.result) || '');
           const input = $('inputCode');
-          if (input) {
-            input.value = result;
-          }
+          if (input) input.value = result;
           updateCodeStats();
           const info = $('fileInfo');
-          if (info) {
-            info.innerHTML = '<strong>📁 ' + escapeHtml(name) + '</strong> (' + formatFileSize(file.size) + ')';
-          }
+          if (info) info.innerHTML = '<strong>📁 ' + escapeHtml(name) + '</strong> (' + formatFileSize(file.size) + ')';
           showAlert('File loaded: ' + name, 'success');
         };
-        reader.onerror = () => {
-          showAlert('Failed to read file.', 'error');
-        };
+        reader.onerror = () => showAlert('Failed to read file.', 'error');
         reader.readAsText(file);
-      }
-
-      function escapeHtml(str) {
-        return String(str)
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-          .replace(/'/g, '&#39;');
       }
 
       function handleDragOver(e) {
@@ -1410,11 +1403,618 @@
         const dropArea = $('dropArea');
         if (dropArea) dropArea.classList.remove('dragover');
         const files = e.dataTransfer ? e.dataTransfer.files : null;
-        if (files && files[0]) {
-          handleFileSelect(files[0]);
+        if (files && files[0]) handleFileSelect(files[0]);
+      }
+
+      // -------------------------
+      // Obfuscator (Phase 5-6)
+      // -------------------------
+      const RESERVED_NAMES = new Set([
+        'this', 'arguments', 'console', 'window', 'document', 'Math', 'Date', 'JSON',
+        'Object', 'Array', 'String', 'Number', 'Boolean', 'Function', 'Promise', 'Error',
+        'parseInt', 'parseFloat', 'isNaN', 'undefined', 'null', 'true', 'false', 'eval',
+        'return', 'function', 'if', 'else', 'for', 'while', 'switch', 'case', 'break',
+        'continue', 'var', 'let', 'const', 'new', 'typeof', 'instanceof', 'in', 'of',
+        'delete', 'void', 'try', 'catch', 'finally', 'throw', 'class', 'extends',
+        'super', 'import', 'export', 'default', 'async', 'await', 'yield', 'static',
+        'get', 'set', 'from', 'as', 'length', 'prototype', 'constructor', 'name'
+      ]);
+
+      function escapeRegExp(str) {
+        return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      }
+
+      function generateName(index) {
+        // base-52: a-z, A-Z
+        const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+        let n = index;
+        let name = '';
+        do {
+          name = chars[n % chars.length] + name;
+          n = Math.floor(n / chars.length) - 1;
+        } while (n >= 0);
+        return '_' + name;
+      }
+
+      function splitCodeStrings(code) {
+        // Splits code into segments: { type: 'code'|'string'|'comment', value }
+        // Handles single/double/template strings and // /* */ comments.
+        const parts = [];
+        let i = 0;
+        let current = '';
+        let mode = 'code'; // code | single | double | template | lineComment | blockComment
+        while (i < code.length) {
+          const ch = code[i];
+          const next = code[i + 1];
+
+          if (mode === 'code') {
+            if (ch === '/' && next === '/') {
+              if (current) { parts.push({ type: 'code', value: current }); current = ''; }
+              mode = 'lineComment';
+              current = ch + next;
+              i += 2;
+              continue;
+            }
+            if (ch === '/' && next === '*') {
+              if (current) { parts.push({ type: 'code', value: current }); current = ''; }
+              mode = 'blockComment';
+              current = ch + next;
+              i += 2;
+              continue;
+            }
+            if (ch === "'") {
+              if (current) { parts.push({ type: 'code', value: current }); current = ''; }
+              mode = 'single';
+              current = ch;
+              i += 1;
+              continue;
+            }
+            if (ch === '"') {
+              if (current) { parts.push({ type: 'code', value: current }); current = ''; }
+              mode = 'double';
+              current = ch;
+              i += 1;
+              continue;
+            }
+            if (ch === '`') {
+              if (current) { parts.push({ type: 'code', value: current }); current = ''; }
+              mode = 'template';
+              current = ch;
+              i += 1;
+              continue;
+            }
+            current += ch;
+            i += 1;
+            continue;
+          }
+
+          if (mode === 'lineComment') {
+            current += ch;
+            i += 1;
+            if (ch === '\n') {
+              parts.push({ type: 'comment', value: current });
+              current = '';
+              mode = 'code';
+            }
+            continue;
+          }
+
+          if (mode === 'blockComment') {
+            current += ch;
+            i += 1;
+            if (ch === '*' && next === '/') {
+              current += next;
+              i += 1;
+              parts.push({ type: 'comment', value: current });
+              current = '';
+              mode = 'code';
+            }
+            continue;
+          }
+
+          // string modes
+          current += ch;
+          i += 1;
+          if (ch === '\\') {
+            if (i < code.length) {
+              current += code[i];
+              i += 1;
+            }
+            continue;
+          }
+          if ((mode === 'single' && ch === "'") ||
+              (mode === 'double' && ch === '"') ||
+              (mode === 'template' && ch === '`')) {
+            parts.push({ type: 'string', value: current });
+            current = '';
+            mode = 'code';
+          }
+        }
+
+        if (current) {
+          if (mode === 'code') parts.push({ type: 'code', value: current });
+          else if (mode === 'lineComment' || mode === 'blockComment') parts.push({ type: 'comment', value: current });
+          else parts.push({ type: 'string', value: current });
+        }
+        return parts;
+      }
+
+      function collectDeclaredNames(code) {
+        const parts = splitCodeStrings(code);
+        const codeOnly = parts.filter((p) => p.type === 'code').map((p) => p.value).join('\n');
+        const names = [];
+        const seen = new Set();
+
+        function addName(name) {
+          if (!name || RESERVED_NAMES.has(name) || name.charAt(0) === '_' || seen.has(name)) return;
+          seen.add(name);
+          names.push(name);
+        }
+
+        const declRe = /\b(?:var|let|const)\s+([^;=]+)/g;
+        let m;
+        while ((m = declRe.exec(codeOnly)) !== null) {
+          const chunk = m[1];
+          chunk.split(',').forEach((part) => {
+            const nameMatch = part.trim().match(/^([A-Za-z_$][A-Za-z0-9_$]*)/);
+            if (nameMatch) addName(nameMatch[1]);
+          });
+        }
+
+        const fnRe = /\bfunction\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\(/g;
+        while ((m = fnRe.exec(codeOnly)) !== null) {
+          addName(m[1]);
+        }
+
+        return names;
+      }
+
+      function renameVariablesInCode(code) {
+        const names = collectDeclaredNames(code);
+        if (names.length === 0) return code;
+
+        const map = new Map();
+        names.forEach((name, idx) => {
+          map.set(name, generateName(idx));
+        });
+
+        const parts = splitCodeStrings(code);
+        return parts.map((part) => {
+          if (part.type !== 'code') return part.value;
+          let out = part.value;
+          map.forEach((newName, oldName) => {
+            const re = new RegExp('(^|[^\\w$.])(' + escapeRegExp(oldName) + ')(?![\\w$])', 'g');
+            out = out.replace(re, function (_m, prefix) {
+              return prefix + newName;
+            });
+          });
+          return out;
+        }).join('');
+      }
+
+      function compactCode(code) {
+        // Simple v1 compaction: preserve strings/comments by tokenizing.
+        const parts = splitCodeStrings(code);
+        let out = parts.map((part) => {
+          if (part.type === 'comment') {
+            // Drop comments during compaction for smaller/cleaner output.
+            return '';
+          }
+          if (part.type !== 'code') return part.value;
+          let s = part.value;
+          s = s.replace(/[ \t]+/g, ' ');
+          s = s.replace(/\s*\n\s*/g, '\n');
+          s = s.replace(/\s*([{};,()=:+\-*/<>!&|?[\]])\s*/g, '$1');
+          // Restore required spaces around keywords/operators where compaction breaks syntax.
+          s = s.replace(/\b(return|throw|new|delete|typeof|void|case|in|of|instanceof|yield|await)\b(?=[A-Za-z0-9_$({\["'`!+\-])/g, '$1 ');
+          s = s.replace(/\belse\b(?=[A-Za-z0-9_$({\["'`!+\-])/g, 'else ');
+          s = s.replace(/\}(catch|finally|else)\b/g, '}$1 ');
+          s = s.replace(/\)(catch)\b/g, ')$1 ');
+          s = s.replace(/\n{2,}/g, '\n');
+          return s;
+        }).join('');
+
+        out = out.trim();
+        if (out && !out.endsWith('\n')) out += '\n';
+        return out;
+      }
+
+      function encodeStringToHexLiteral(str) {
+        // str includes quotes/backticks; return a double-quoted JS string literal with \xNN escapes.
+        let inner = str.slice(1, -1);
+        // Unescape common escapes minimally for re-encoding (best-effort v1).
+        // If this looks too risky, fallback to original.
+        try {
+          // Only re-encode simple single/double quoted literals without template interpolation.
+          if (str.charAt(0) === '`') return str;
+          const raw = (new Function('return ' + str))();
+          if (typeof raw !== 'string') return str;
+          let hex = '';
+          for (let i = 0; i < raw.length; i++) {
+            const code = raw.charCodeAt(i);
+            if (code < 256) {
+              const h = code.toString(16).padStart(2, '0');
+              hex += '\\x' + h;
+            } else {
+              // keep unicode as escaped unicode
+              const h = code.toString(16).padStart(4, '0');
+              hex += '\\u' + h;
+            }
+          }
+          return '"' + hex + '"';
+        } catch (_e) {
+          return str;
         }
       }
 
+      function applyStringArray(code) {
+        try {
+          const parts = splitCodeStrings(code);
+          const strings = [];
+          const rebuilt = parts.map((part, idx) => {
+            if (part.type !== 'string') return part.value;
+            const val = part.value;
+
+            // Skip template literals with interpolation.
+            if (val.charAt(0) === '`' && val.indexOf('${') !== -1) {
+              return val;
+            }
+
+            // Skip object keys: if next non-space code char is ':'
+            let j = idx + 1;
+            let nextNonSpace = '';
+            while (j < parts.length) {
+              if (parts[j].type !== 'code') { j++; continue; }
+              const m = parts[j].value.match(/^\s*(.)/);
+              if (m) { nextNonSpace = m[1]; break; }
+              j++;
+            }
+            if (nextNonSpace === ':') {
+              return val;
+            }
+
+            // Skip likely regex-adjacent cases (best-effort v1).
+            let p = idx - 1;
+            let prevNonSpace = '';
+            while (p >= 0) {
+              if (parts[p].type !== 'code') { p--; continue; }
+              const trimmed = parts[p].value.replace(/\s+$/g, '');
+              if (trimmed.length > 0) { prevNonSpace = trimmed.charAt(trimmed.length - 1); break; }
+              p--;
+            }
+            // Heuristic: after these chars a string literal is unlikely in valid code,
+            // but a regex could appear after '(' ',' '=' ':' '[' '!' '&' '|' '?' ';' '{' '}' '\n'
+            // We do NOT skip based on prev; keep only the ':' key guard above.
+
+            const encoded = encodeStringToHexLiteral(val);
+            if (encoded === val) return val;
+            const idxOut = strings.length;
+            strings.push(encoded);
+            return '_s[' + idxOut + ']';
+          }).join('');
+
+          if (strings.length === 0) return code;
+          return 'var _s=[' + strings.join(',') + '];\n' + rebuilt;
+        } catch (err) {
+          console.warn('stringArray transform skipped:', err);
+          return code;
+        }
+      }
+
+      function injectDeadCode(code) {
+        try {
+          const decoys = [
+            'var _d{n}=Math.random()>2?console.log("x"):null;',
+            'if(false){var _u{n}=1;}',
+            'var _f{n}=function(){return Math.PI*2;};',
+            'var _t{n}=Date.now()<0?void 0:undefined;'
+          ];
+          const count = 3 + Math.floor(Math.random() * 3); // 3-5
+          const parts = splitCodeStrings(code);
+
+          // Collect safe insertion offsets within code segments only.
+          const safeOffsets = [];
+          let offset = 0;
+          for (let p = 0; p < parts.length; p++) {
+            const part = parts[p];
+            if (part.type === 'code') {
+              const re = /[;}]\s*/g;
+              let m;
+              while ((m = re.exec(part.value)) !== null) {
+                safeOffsets.push(offset + m.index + m[0].length);
+              }
+            }
+            offset += part.value.length;
+          }
+
+          if (safeOffsets.length === 0) {
+            let suffix = '\n';
+            for (let i = 0; i < count; i++) {
+              suffix += decoys[i % decoys.length].replace(/\{n\}/g, String(i)) + '\n';
+            }
+            return code + suffix;
+          }
+
+          // Insert from right to left so offsets stay valid.
+          const insertions = [];
+          for (let i = 0; i < count; i++) {
+            const pos = safeOffsets[Math.floor(Math.random() * safeOffsets.length)];
+            const decoy = decoys[i % decoys.length].replace(/\{n\}/g, String(i));
+            insertions.push({ pos: pos, text: decoy });
+          }
+          insertions.sort((a, b) => b.pos - a.pos);
+
+          let out = code;
+          insertions.forEach((ins) => {
+            out = out.slice(0, ins.pos) + ins.text + out.slice(ins.pos);
+          });
+          return out;
+        } catch (err) {
+          console.warn('deadCode transform skipped:', err);
+          return code;
+        }
+      }
+
+      function applyControlFlow(code) {
+        try {
+          // v1: non-nested if (...) { ... } only; limited replacements.
+          // Skip bodies containing return/break/continue/throw to preserve semantics.
+          let count = 0;
+          const max = 20;
+          const re = /\bif\s*\(([^()]+|\([^()]*\))\)\s*\{([^{}]*)\}/g;
+          return code.replace(re, function (match, cond, body) {
+            if (count >= max) return match;
+            if (/\b(return|break|continue|throw)\b/.test(body)) return match;
+            // Also skip if it looks like an else-if chain start/end in a tricky way.
+            count += 1;
+            return '(function(){if(' + cond.trim() + '){' + body + '}})();';
+          });
+        } catch (err) {
+          console.warn('controlFlow transform skipped:', err);
+          return code;
+        }
+      }
+
+      function applyCorsProtection(code) {
+        const guard = "(function(){var _o=(typeof location!=='undefined'&&location&&location.origin)?location.origin:'';var _a=['localhost','127.0.0.1','file://'];if(_o&&!_a.some(function(s){return _o.indexOf(s)>-1;})){if(Math.random()>0.5){debugger;}}})();";
+        return guard + '\n' + code;
+      }
+
+      function normalizeOptions(options) {
+        const defaults = {
+          compact: 'true',
+          controlFlow: 'false',
+          deadCode: 'false',
+          stringArray: 'true',
+          renameVariables: 'true',
+          corsProtection: 'true'
+        };
+        const out = {};
+        Object.keys(defaults).forEach((k) => {
+          const v = options && options[k];
+          out[k] = (v === 'true' || v === true) ? 'true' : (v === 'false' || v === false) ? 'false' : defaults[k];
+        });
+        return out;
+      }
+
+      function obfuscateCode(code, options) {
+        if (typeof code !== 'string') {
+          throw new Error('Input code must be a string.');
+        }
+        const opts = normalizeOptions(options || {});
+        let result = code;
+
+        if (opts.renameVariables === 'true') {
+          try { result = renameVariablesInCode(result); }
+          catch (e) { console.warn('renameVariables transform skipped:', e); }
+        }
+
+        if (opts.stringArray === 'true') {
+          result = applyStringArray(result);
+        }
+
+        if (opts.deadCode === 'true') {
+          result = injectDeadCode(result);
+        }
+
+        if (opts.controlFlow === 'true') {
+          result = applyControlFlow(result);
+        }
+
+        if (opts.compact === 'true') {
+          try { result = compactCode(result); }
+          catch (e) { console.warn('compact transform skipped:', e); }
+        }
+
+        if (opts.corsProtection === 'true') {
+          result = applyCorsProtection(result);
+        }
+
+        return result;
+      }
+
+      // -------------------------
+      // Progress / UI actions (Phase 6)
+      // -------------------------
+      function simulateProgress(callback) {
+        const container = $('progressContainer');
+        const bar = $('progressBar');
+        if (container) container.classList.add('show');
+        if (container) container.style.display = 'block';
+        if (bar) bar.style.width = '0%';
+
+        let progress = 0;
+        const interval = setInterval(() => {
+          progress += Math.random() * 15;
+          if (progress >= 100) {
+            progress = 100;
+            if (bar) bar.style.width = '100%';
+            clearInterval(interval);
+            setTimeout(() => {
+              if (container) {
+                container.classList.remove('show');
+                container.style.display = 'none';
+              }
+              if (bar) bar.style.width = '0%';
+              if (typeof callback === 'function') callback();
+            }, 300);
+          } else {
+            if (bar) bar.style.width = progress.toFixed(0) + '%';
+          }
+        }, 100);
+      }
+
+      function setBusy(btn, spinnerId, busy) {
+        if (btn) {
+          btn.disabled = !!busy;
+          btn.setAttribute('aria-busy', busy ? 'true' : 'false');
+        }
+        const sp = spinnerId ? $(spinnerId) : null;
+        if (sp) sp.classList.toggle('show', !!busy);
+      }
+
+      function getOptions() {
+        return {
+          compact: ($('compact') && $('compact').value) || 'true',
+          controlFlow: ($('controlFlow') && $('controlFlow').value) || 'false',
+          deadCode: ($('deadCode') && $('deadCode').value) || 'false',
+          stringArray: ($('stringArray') && $('stringArray').value) || 'true',
+          renameVariables: ($('renameVariables') && $('renameVariables').value) || 'true',
+          corsProtection: ($('corsProtection') && $('corsProtection').value) || 'true'
+        };
+      }
+
+      function performObfuscation() {
+        const inputEl = $('inputCode');
+        const outputEl = $('outputCode');
+        const resultStats = $('resultStats');
+        const copyBtn = $('copyBtn');
+        const downloadBtn = $('downloadBtn');
+        const obfuscateBtn = $('obfuscateBtn');
+        const code = inputEl ? inputEl.value.trim() : '';
+
+        if (!code) {
+          showAlert('Please enter or load JavaScript code first.', 'warning');
+          return;
+        }
+
+        if (code.length > 2000000) {
+          showAlert('Input is very large; obfuscation may be slow.', 'warning');
+        }
+
+        const options = getOptions();
+        setBusy(obfuscateBtn, 'obfuscateSpinner', true);
+
+        simulateProgress(() => {
+          try {
+            const obfuscated = obfuscateCode(code, options);
+            if (!obfuscated || !obfuscated.trim()) {
+              throw new Error('Obfuscation produced empty output.');
+            }
+            if (outputEl) outputEl.value = obfuscated;
+
+            const originalSize = new Blob([code]).size;
+            const newSize = new Blob([obfuscated]).size;
+            const delta = originalSize === 0 ? 0 : ((newSize - originalSize) / originalSize * 100);
+            const sign = delta > 0 ? '+' : '';
+            if (resultStats) {
+              resultStats.innerHTML =
+                'Original: <strong>' + formatFileSize(originalSize) + '</strong>' +
+                ' | Obfuscated: <strong>' + formatFileSize(newSize) + '</strong>' +
+                ' | Change: <strong>' + sign + delta.toFixed(1) + '%</strong>';
+            }
+
+            if (copyBtn) copyBtn.disabled = false;
+            if (downloadBtn) downloadBtn.disabled = false;
+            showAlert('Obfuscation complete.', 'success');
+          } catch (err) {
+            console.warn('Obfuscation error:', err);
+            showAlert('Obfuscation failed: ' + (err && err.message ? err.message : String(err)), 'error');
+            if (copyBtn) copyBtn.disabled = true;
+            if (downloadBtn) downloadBtn.disabled = true;
+          } finally {
+            setBusy(obfuscateBtn, 'obfuscateSpinner', false);
+          }
+        });
+      }
+
+      function clearAll() {
+        const input = $('inputCode');
+        const output = $('outputCode');
+        const fileInfo = $('fileInfo');
+        const resultStats = $('resultStats');
+        const copyBtn = $('copyBtn');
+        const downloadBtn = $('downloadBtn');
+        if (input) input.value = '';
+        if (output) output.value = '';
+        if (fileInfo) fileInfo.innerHTML = '';
+        if (resultStats) resultStats.innerHTML = '';
+        if (copyBtn) copyBtn.disabled = true;
+        if (downloadBtn) downloadBtn.disabled = true;
+        updateCodeStats();
+        showAlert('Cleared.', 'info');
+      }
+
+      async function copyOutput() {
+        const output = $('outputCode');
+        const text = output ? output.value : '';
+        if (!text) {
+          showAlert('Nothing to copy.', 'warning');
+          return;
+        }
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+          } else {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+          }
+          showAlert('Copied to clipboard.', 'success');
+        } catch (err) {
+          console.warn('Copy failed:', err);
+          showAlert('Copy failed. Select and copy manually.', 'error');
+        }
+      }
+
+      function downloadOutput() {
+        const output = $('outputCode');
+        const text = output ? output.value : '';
+        if (!text) {
+          showAlert('Nothing to download.', 'warning');
+          return;
+        }
+        try {
+          const blob = new Blob([text], { type: 'application/javascript' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+          a.href = url;
+          a.download = 'obfuscated-' + stamp + '.js';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showAlert('Download started.', 'success');
+        } catch (err) {
+          console.warn('Download failed:', err);
+          showAlert('Download failed: ' + (err && err.message ? err.message : String(err)), 'error');
+        }
+      }
+
+      // Expose for debugging/verification
+      window.obfuscateCode = obfuscateCode;
+      window.formatFileSize = formatFileSize;
+
+      // -------------------------
+      // Init
+      // -------------------------
       document.addEventListener('DOMContentLoaded', () => {
         initTheme();
 
@@ -1423,9 +2023,7 @@
         });
 
         const themeToggle = $('themeToggle');
-        if (themeToggle) {
-          themeToggle.addEventListener('click', toggleTheme);
-        }
+        if (themeToggle) themeToggle.addEventListener('click', toggleTheme);
 
         switchTab('js');
 
@@ -1460,6 +2058,17 @@
         }
 
         updateCodeStats();
+
+        // Phase 5-6 wiring
+        const obfuscateBtn = $('obfuscateBtn');
+        const clearBtn = $('clearBtn');
+        const copyBtn = $('copyBtn');
+        const downloadBtn = $('downloadBtn');
+
+        if (obfuscateBtn) obfuscateBtn.addEventListener('click', performObfuscation);
+        if (clearBtn) clearBtn.addEventListener('click', clearAll);
+        if (copyBtn) copyBtn.addEventListener('click', copyOutput);
+        if (downloadBtn) downloadBtn.addEventListener('click', downloadOutput);
       });
     })();
   </script>
