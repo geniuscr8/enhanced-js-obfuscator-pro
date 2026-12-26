@@ -13,7 +13,7 @@ Implementation progress tracker for **Enhanced JS Obfuscator Pro**.
 | 6 — Advanced Obfuscator + Progress Bar | done (2026-12-26) | stringArray (\xNN), deadCode (safe offsets), controlFlow (non-nested, skips return/break/continue/throw), CORS guard, simulateProgress; all-flags roundtrip smoke-tested |
 | 7 — Presets & Option Wiring | done (2026-12-26) | PRESETS (low/medium/high/enterprise), applyPreset(), manual-change clears active preset, default medium on load |
 | 8 — URL Fetcher & CORS Proxy Layer | done (2026-12-26) | CORS_PROXIES (allorigins/corsproxy/thingproxy/corsanywhere), fetchWithCors(), fetchFromUrl() with busy state + tab switch + result panels, third-party note |
-| 9 — HTML Processing, Analysis & Toasts | not started | |
+| 9 — HTML Processing, Analysis & Toasts | done (2026-12-26) | processHtmlFile() extracts/joins scripts + switches tab; analyzeCode() report (structure/components/assessment); showAlert upgraded (ICONS/COLORS, dedupe, pre-wrap) |
 | 10 — CORS Tester + Theme Polish + A11y | not started | |
 | 11 — Robustness: Fallbacks, Edge Cases | not started | |
 | 12 — Testing Suite | not started | |

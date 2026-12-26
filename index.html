@@ -1287,37 +1287,46 @@
       }
 
       // -------------------------
-      // Toasts (Phase 4 stub, upgraded Phase 9)
+      // Toasts (Phase 9 - upgraded)
       // -------------------------
       function showAlert(message, type) {
         const valid = ['success', 'error', 'warning', 'info'];
         const kind = valid.indexOf(type) !== -1 ? type : 'info';
-        const icons = { success: '✅', error: '❌', warning: '⚠️', info: 'ℹ️' };
-        const colors = {
-          success: 'background:#27ae60;color:#fff;',
-          error: 'background:#e74c3c;color:#fff;',
-          warning: 'background:#f39c12;color:#1f2a1f;',
-          info: 'background:#3498db;color:#fff;'
+        const ICONS = { success: '✅', error: '❌', warning: '⚠️', info: 'ℹ️' };
+        const COLORS = {
+          success: 'background:#27ae60;color:white;',
+          error: 'background:#e74c3c;color:white;',
+          warning: 'background:#f39c12;color:white;',
+          info: 'background:#3498db;color:white;'
         };
 
         const root = $('toastRoot');
         if (!root) return;
 
+        // Prevent duplicate stacking of identical messages.
         Array.from(root.querySelectorAll('.toast')).forEach((t) => {
-          if (t.dataset.message === String(message)) t.remove();
+          if (t.dataset.message === String(message)) {
+            t.remove();
+          }
         });
 
         const toast = document.createElement('div');
-        toast.className = 'toast toast-' + kind;
+        toast.className = 'alert toast toast-' + kind;
         toast.dataset.message = String(message);
-        toast.setAttribute('style', colors[kind] + 'white-space:pre-wrap;');
-        toast.textContent = icons[kind] + ' ' + message;
+        const hasNewline = String(message).indexOf('\n') !== -1;
+        toast.setAttribute(
+          'style',
+          COLORS[kind] + (hasNewline ? 'white-space:pre-wrap;' : 'white-space:pre-wrap;')
+        );
+        toast.textContent = ICONS[kind] + ' ' + String(message);
         root.appendChild(toast);
 
         setTimeout(() => {
           toast.classList.add('removing');
           setTimeout(() => {
-            if (toast.parentNode) toast.parentNode.removeChild(toast);
+            if (toast.parentNode) {
+              toast.parentNode.removeChild(toast);
+            }
           }, 300);
         }, 5000);
       }
@@ -2036,6 +2045,103 @@
       }
 
       // -------------------------
+      // HTML Processing (Phase 9)
+      // -------------------------
+      function processHtmlFile(file) {
+        const processBtn = $('processHtmlBtn');
+        if (!file) return;
+
+        setBusy(processBtn, 'htmlSpinner', true);
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const htmlContent = String((e.target && e.target.result) || '');
+            const scriptRegex = /<script[^>]*>([\s\S]*?)<\/script>/gi;
+            const scripts = [];
+            let match;
+            while ((match = scriptRegex.exec(htmlContent)) !== null) {
+              const content = String(match[1] || '').trim();
+              if (content) scripts.push(content);
+            }
+
+            if (scripts.length === 0) {
+              throw new Error('No JavaScript found in the HTML file');
+            }
+
+            const combined = scripts.join('\n\n');
+            const input = $('inputCode');
+            if (input) input.value = combined;
+            updateCodeStats();
+            switchTab('js');
+
+            const name = String(file.name || 'HTML file');
+            renderResultBox('htmlResult', 'success', '✅ Extracted ' + scripts.length + ' script block(s) from ' + name);
+            showAlert('Extracted ' + scripts.length + ' script block(s) from ' + name, 'success');
+          } catch (err) {
+            const msg = err && err.message ? err.message : String(err);
+            renderResultBox('htmlResult', 'error', '❌ ' + msg);
+            showAlert(msg, 'error');
+            console.warn('HTML processing error:', err);
+          } finally {
+            setBusy(processBtn, 'htmlSpinner', false);
+          }
+        };
+        reader.onerror = () => {
+          renderResultBox('htmlResult', 'error', '❌ Failed to read HTML file.');
+          showAlert('Failed to read HTML file.', 'error');
+          setBusy(processBtn, 'htmlSpinner', false);
+        };
+        reader.readAsText(file);
+      }
+
+      // -------------------------
+      // Code Analysis (Phase 9)
+      // -------------------------
+      function analyzeCode() {
+        const input = $('inputCode');
+        const code = input ? input.value.trim() : '';
+        if (!code) {
+          showAlert('Please enter or load code to analyze.', 'warning');
+          return;
+        }
+
+        const lines = code.split('\n').length;
+        const chars = code.length;
+        const bytes = new Blob([code]).size;
+        const functions = (code.match(/function\s+\w+/g) || []).length;
+        const variables = (code.match(/(?:var|let|const)\s+\w+/g) || []).length;
+        const strings = (code.match(/(['"`])(?:(?!\1)[^\\]|\\.)*\1/g) || []).length;
+        const comments = (code.match(/\/\*[\s\S]*?\*\/|\/\/.*$/gm) || []).length;
+
+        const complexity = lines > 100 ? 'High' : (lines > 50 ? 'Medium' : 'Low');
+        const obfuscationNeeded = (functions > 5 || variables > 10) ? 'Recommended' : 'Optional';
+        const protectionLevel = strings > 10 ? 'High' : 'Standard';
+
+        const report = [
+          '📊 Code Analysis Results:',
+          '',
+          '📏 Structure:',
+          '- Lines: ' + lines.toLocaleString(),
+          '- Characters: ' + chars.toLocaleString(),
+          '- Size: ' + formatFileSize(bytes),
+          '',
+          '🔧 Components:',
+          '- Functions: ' + functions,
+          '- Variables: ' + variables,
+          '- Strings: ' + strings,
+          '- Comments: ' + comments,
+          '',
+          '🛡️ Security Assessment:',
+          '- Complexity: ' + complexity,
+          '- Obfuscation needed: ' + obfuscationNeeded,
+          '- Protection level: ' + protectionLevel
+        ].join('\n');
+
+        showAlert(report, 'success');
+      }
+
+      // -------------------------
       // URL Fetcher (Phase 8)
       // -------------------------
       const CORS_PROXIES = {
@@ -2201,6 +2307,22 @@
         // Phase 8 wiring
         const fetchBtn = $('fetchBtn');
         if (fetchBtn) fetchBtn.addEventListener('click', fetchFromUrl);
+
+        // Phase 9 wiring
+        const analyzeBtn = $('analyzeBtn');
+        const htmlFileInput = $('htmlFileInput');
+        const processHtmlBtn = $('processHtmlBtn');
+        if (analyzeBtn) analyzeBtn.addEventListener('click', analyzeCode);
+        if (htmlFileInput) {
+          htmlFileInput.addEventListener('change', (e) => {
+            const file = e.target && e.target.files ? e.target.files[0] : null;
+            processHtmlFile(file);
+            e.target.value = '';
+          });
+        }
+        if (processHtmlBtn && htmlFileInput) {
+          processHtmlBtn.addEventListener('click', () => htmlFileInput.click());
+        }
       });
     })();
   </script>
