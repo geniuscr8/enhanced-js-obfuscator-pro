@@ -15,6 +15,19 @@ Implementation progress tracker for **Enhanced JS Obfuscator Pro**.
 | 8 — URL Fetcher & CORS Proxy Layer | done (2026-12-26) | CORS_PROXIES (allorigins/corsproxy/thingproxy/corsanywhere), fetchWithCors(), fetchFromUrl() with busy state + tab switch + result panels, third-party note |
 | 9 — HTML Processing, Analysis & Toasts | done (2026-12-26) | processHtmlFile() extracts/joins scripts + switches tab; analyzeCode() report (structure/components/assessment); showAlert upgraded (ICONS/COLORS, dedupe, pre-wrap) |
 | 10 — CORS Tester + Theme Polish + A11y | done (2026-12-26) | testCors() with elapsed-ms result; Ctrl/Cmd+Enter obfuscate shortcut + FAQ; aria-busy on async buttons; theme toggle aria-pressed; focus-visible + dark contrast styles present |
-| 11 — Robustness: Fallbacks, Edge Cases | not started | |
+| 11 — Robustness: Fallbacks, Edge Cases | done (2026-12-26) | proxy fallback chain, global error/unhandledrejection handlers, 2 MB warning, option normalization/coercion, idempotent button restore in finally, textarea guards |
 | 12 — Testing Suite | done (2026-12-26) | extracted src/obfuscator.js (globalThis.JSObfuscator + CommonJS), index.html loads via <script src>, tests/obfuscator.test.js (node --test, 13 tests pass), TESTING.md manual checklist |
-| 13 — Docs, Final Polish & Deployment | not started | |
+| 13 — Docs, Final Polish & Deployment | done (2026-12-26) | final README, meta description + inline SVG favicon, GitHub Pages, v1.0.0 tag/release, light+dark screenshots, ship checklist |
+
+## Ship checklist
+
+- [x] All 13 phases implemented (0–13)
+- [x] `node --test tests/` green (13 assertions, zero dependencies)
+- [x] Pure engine extracted to `src/obfuscator.js`, browser + CommonJS exports
+- [x] Manual QA checklist written in `TESTING.md`
+- [x] Final `README.md` with badges, tables, ASCII pipeline, FAQ, disclaimer, MIT license
+- [x] SEO meta description and inline SVG favicon
+- [x] Global error handlers, proxy fallback chain, idempotent button state
+- [x] GitHub Pages deployed on `main` (root), `src/obfuscator.js` resolves
+- [x] `v1.0.0` tag and GitHub Release published
+- [x] Light + dark screenshots saved in `docs/` and linked from README
