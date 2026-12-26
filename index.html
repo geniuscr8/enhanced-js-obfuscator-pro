@@ -1135,6 +1135,7 @@
         </div>
 
         <div id="fetchResult" class="result-box" aria-live="polite"></div>
+        <p class="result-note">Note: CORS proxies are third-party services. For production use, host your own proxy.</p>
 
         <div class="feature-grid">
           <article class="feature-card">
@@ -2034,9 +2035,94 @@
         }
       }
 
+      // -------------------------
+      // URL Fetcher (Phase 8)
+      // -------------------------
+      const CORS_PROXIES = {
+        allorigins:  (u) => 'https://api.allorigins.win/get?url=' + encodeURIComponent(u),
+        corsproxy:   (u) => 'https://corsproxy.io/?' + encodeURIComponent(u),
+        thingproxy:  (u) => 'https://thingproxy.freeboard.io/fetch/' + u,
+        corsanywhere:(u) => 'https://cors-anywhere.herokuapp.com/' + u
+      };
+
+      function renderResultBox(targetId, type, message) {
+        const el = $(targetId);
+        if (!el) return;
+        const safe = escapeHtml(String(message));
+        const cls = type === 'error' ? 'error' : (type === 'success' ? 'success' : 'info');
+        el.innerHTML = '<div class="result-panel ' + cls + '">' + safe + '</div>';
+      }
+
+      async function fetchWithCors(url, proxyName) {
+        const builder = CORS_PROXIES[proxyName];
+        if (!builder) {
+          throw new Error('Unknown CORS proxy: ' + proxyName);
+        }
+        const proxyUrl = builder(url);
+        let res;
+        try {
+          res = await fetch(proxyUrl);
+        } catch (err) {
+          throw new Error('CORS proxy failed: ' + (err && err.message ? err.message : String(err)));
+        }
+        if (!res.ok) {
+          throw new Error('CORS proxy failed: HTTP ' + res.status);
+        }
+        if (proxyName === 'allorigins') {
+          const json = await res.json();
+          if (json && typeof json.contents === 'string') {
+            return json.contents;
+          }
+          // Some responses may put payload differently; fall back.
+          if (json && json.contents == null && typeof json.status === 'object') {
+            throw new Error('CORS proxy failed: empty contents');
+          }
+          return typeof json === 'string' ? json : JSON.stringify(json);
+        }
+        return await res.text();
+      }
+
+      async function fetchFromUrl() {
+        const urlInput = $('fetchUrl');
+        const proxySelect = $('corsProxy');
+        const fetchBtn = $('fetchBtn');
+        const url = urlInput ? urlInput.value.trim() : '';
+        const proxy = proxySelect ? proxySelect.value : 'allorigins';
+
+        if (!url) {
+          showAlert('Please enter a URL to fetch.', 'warning');
+          return;
+        }
+
+        setBusy(fetchBtn, 'fetchSpinner', true);
+        renderResultBox('fetchResult', 'info', '🔄 Fetching script...');
+
+        try {
+          const code = await fetchWithCors(url, proxy);
+          if (!code || !String(code).trim()) {
+            throw new Error('Empty response');
+          }
+          const input = $('inputCode');
+          if (input) input.value = code;
+          updateCodeStats();
+          switchTab('js');
+          const bytes = new Blob([code]).size;
+          renderResultBox('fetchResult', 'success', '✅ Fetched ' + formatFileSize(bytes) + ' from ' + url);
+          showAlert('Script fetched and loaded into editor.', 'success');
+        } catch (err) {
+          const msg = err && err.message ? err.message : String(err);
+          renderResultBox('fetchResult', 'error', '❌ ' + msg);
+          showAlert('Fetch failed: ' + msg, 'error');
+          console.warn('Fetch error:', err);
+        } finally {
+          setBusy(fetchBtn, 'fetchSpinner', false);
+        }
+      }
+
       // Expose for debugging/verification
       window.obfuscateCode = obfuscateCode;
       window.formatFileSize = formatFileSize;
+      window.fetchWithCors = fetchWithCors;
 
       // -------------------------
       // Init
@@ -2111,6 +2197,10 @@
         });
 
         applyPreset('medium');
+
+        // Phase 8 wiring
+        const fetchBtn = $('fetchBtn');
+        if (fetchBtn) fetchBtn.addEventListener('click', fetchFromUrl);
       });
     })();
   </script>
