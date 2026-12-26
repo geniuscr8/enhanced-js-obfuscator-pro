@@ -1246,7 +1246,7 @@
   <div id="toastRoot" class="toast-root" aria-live="polite" aria-atomic="true"></div>
 
   <script>
-    // Phase 3: JS foundation (DOM helpers, tabs, theme)
+    // Phase 3-4: foundation + file IO + stats
     (function () {
       'use strict';
 
@@ -1286,6 +1286,135 @@
         }
       }
 
+      // --- Phase 4: minimal toast (upgraded in Phase 9) ---
+      function showAlert(message, type) {
+        const valid = ['success', 'error', 'warning', 'info'];
+        const kind = valid.indexOf(type) !== -1 ? type : 'info';
+        const icons = { success: '✅', error: '❌', warning: '⚠️', info: 'ℹ️' };
+        const colors = {
+          success: 'background:#27ae60;color:#fff;',
+          error: 'background:#e74c3c;color:#fff;',
+          warning: 'background:#f39c12;color:#1f2a1f;',
+          info: 'background:#3498db;color:#fff;'
+        };
+
+        const root = $('toastRoot');
+        if (!root) return;
+
+        // Deduplicate identical messages.
+        Array.from(root.querySelectorAll('.toast')).forEach((t) => {
+          if (t.dataset.message === String(message)) {
+            t.remove();
+          }
+        });
+
+        const toast = document.createElement('div');
+        toast.className = 'toast toast-' + kind;
+        toast.dataset.message = String(message);
+        toast.setAttribute('style', colors[kind] + 'white-space:pre-wrap;');
+        toast.textContent = icons[kind] + ' ' + message;
+        root.appendChild(toast);
+
+        setTimeout(() => {
+          toast.classList.add('removing');
+          setTimeout(() => {
+            if (toast.parentNode) {
+              toast.parentNode.removeChild(toast);
+            }
+          }, 300);
+        }, 5000);
+      }
+
+      function formatFileSize(bytes) {
+        if (!bytes || bytes === 0) return '0 bytes';
+        const k = 1024;
+        if (bytes < k) return bytes + ' bytes';
+        if (bytes < k * k) {
+          const kb = bytes / k;
+          return (kb % 1 === 0 ? kb.toFixed(0) : kb.toFixed(2).replace(/\.?0+$/, '')) + ' KB';
+        }
+        const mb = bytes / (k * k);
+        return (mb % 1 === 0 ? mb.toFixed(0) : mb.toFixed(2).replace(/\.?0+$/, '')) + ' MB';
+      }
+
+      function updateCodeStats() {
+        const input = $('inputCode');
+        if (!input) return;
+        const code = input.value || '';
+        const chars = code.length;
+        const lines = code === '' ? 0 : code.split('\n').length;
+        const bytes = new Blob([code]).size;
+        const charEl = $('charCount');
+        const lineEl = $('lineCount');
+        const sizeEl = $('sizeCount');
+        if (charEl) charEl.textContent = chars.toLocaleString();
+        if (lineEl) lineEl.textContent = lines.toLocaleString();
+        if (sizeEl) sizeEl.textContent = formatFileSize(bytes);
+      }
+
+      function handleFileSelect(file) {
+        if (!file) return;
+        const name = String(file.name || '');
+        const isJs = name.toLowerCase().endsWith('.js') || String(file.type || '').toLowerCase().indexOf('javascript') !== -1;
+        if (!isJs) {
+          showAlert('Please select a valid JavaScript file (.js)', 'error');
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const result = String(e.target && e.target.result ? e.target.result : '');
+          const input = $('inputCode');
+          if (input) {
+            input.value = result;
+          }
+          updateCodeStats();
+          const info = $('fileInfo');
+          if (info) {
+            info.innerHTML = '<strong>📁 ' + escapeHtml(name) + '</strong> (' + formatFileSize(file.size) + ')';
+          }
+          showAlert('File loaded: ' + name, 'success');
+        };
+        reader.onerror = () => {
+          showAlert('Failed to read file.', 'error');
+        };
+        reader.readAsText(file);
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function handleDragOver(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        const dropArea = $('dropArea');
+        if (dropArea) dropArea.classList.add('dragover');
+      }
+
+      function handleDragLeave(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        const dropArea = $('dropArea');
+        if (dropArea) dropArea.classList.remove('dragover');
+      }
+
+      function handleDrop(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        const dropArea = $('dropArea');
+        if (dropArea) dropArea.classList.remove('dragover');
+        const files = e.dataTransfer ? e.dataTransfer.files : null;
+        if (files && files[0]) {
+          handleFileSelect(files[0]);
+        }
+      }
+
       document.addEventListener('DOMContentLoaded', () => {
         initTheme();
 
@@ -1298,8 +1427,39 @@
           themeToggle.addEventListener('click', toggleTheme);
         }
 
-        // Ensure default tab state is consistent.
         switchTab('js');
+
+        // Phase 4 wiring
+        const dropArea = $('dropArea');
+        const fileInput = $('fileInput');
+        const inputCode = $('inputCode');
+
+        if (dropArea && fileInput) {
+          dropArea.addEventListener('click', () => fileInput.click());
+          dropArea.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              fileInput.click();
+            }
+          });
+          dropArea.addEventListener('dragover', handleDragOver);
+          dropArea.addEventListener('dragleave', handleDragLeave);
+          dropArea.addEventListener('drop', handleDrop);
+        }
+
+        if (fileInput) {
+          fileInput.addEventListener('change', (e) => {
+            const file = e.target && e.target.files ? e.target.files[0] : null;
+            handleFileSelect(file);
+            e.target.value = '';
+          });
+        }
+
+        if (inputCode) {
+          inputCode.addEventListener('input', updateCodeStats);
+        }
+
+        updateCodeStats();
       });
     })();
   </script>
